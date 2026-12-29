@@ -2,8 +2,13 @@ import { addText, kindOf, stepKg } from './load';
 import type { Exercise, Session, SetLog, State } from './types';
 export { fmtW } from './format';
 
-/** Epley estimated one-rep max */
-export const e1rm = (w: number, r: number) => (r <= 1 ? w : w * (1 + r / 30));
+type Lift = Pick<SetLog, 'w' | 'r'>;
+
+/** The one rule for "better": more weight wins, and at the same weight more reps wins.
+ *  (Not estimated max or total kg: those call 40×12 → 45×7 a step back.) */
+export const beats = (a: Lift, b: Lift) => a.w > b.w || (a.w === b.w && a.r > b.r);
+
+export const topSet = <T extends Lift>(sets: T[]): T | null => sets.reduce<T | null>((top, x) => (!top || beats(x, top) ? x : top), null);
 
 const done = (s: State) => s.sessions.filter((x) => x.end);
 
@@ -57,23 +62,10 @@ export function prefill(ex: Exercise, sessionSets: SetLog[], last: SetLog[] | un
   return { w: k === 'holes' ? 5 : 20, r: ex.repMin };
 }
 
-export function bestE1rm(s: State, exId: string, beforeT = Infinity) {
-  let best = 0;
+/** Heaviest set ever logged for an exercise in finished sessions (before a time) */
+export function bestSet(s: State, exId: string, beforeT = Infinity) {
   const same = sameKind(s, exId);
-  for (const ses of done(s)) for (const x of ses.sets) if (x.exId === exId && x.t < beforeT && same(x)) best = Math.max(best, e1rm(x.w, x.r));
-  return best;
-}
-
-/** One point per session: best e1RM that session */
-export function series(s: State, exId: string) {
-  const pts: { t: number; v: number; top: SetLog }[] = [];
-  const same = sameKind(s, exId);
-  for (const ses of done(s)) {
-    let top: SetLog | null = null;
-    for (const x of ses.sets) if (x.exId === exId && same(x) && (!top || e1rm(x.w, x.r) > e1rm(top.w, top.r))) top = x;
-    if (top) pts.push({ t: ses.start, v: e1rm(top.w, top.r), top });
-  }
-  return pts;
+  return topSet(done(s).flatMap((ses) => ses.sets.filter((x) => x.exId === exId && x.t < beforeT && same(x))));
 }
 
 /** One point per finished session: your heaviest set that day (more reps wins a tie) */
@@ -81,8 +73,7 @@ export function topSets(s: State, exId: string) {
   const same = sameKind(s, exId);
   const pts: { t: number; set: SetLog }[] = [];
   for (const ses of done(s)) {
-    let top: SetLog | null = null;
-    for (const x of ses.sets) if (x.exId === exId && same(x) && (!top || x.w > top.w || (x.w === top.w && x.r > top.r))) top = x;
+    const top = topSet(ses.sets.filter((x) => x.exId === exId && same(x)));
     if (top) pts.push({ t: ses.start, set: top });
   }
   return pts;
@@ -115,15 +106,15 @@ export function estMinutes(s: State, exIds: string[]) {
   return Math.round(sec / 60 / 5) * 5;
 }
 
-/** PRs set in a session: sets whose e1RM beat every earlier set of that exercise */
+/** PRs set in a session: an exercise's top set, when it beats every earlier set of that exercise */
 export function sessionPRs(s: State, ses: Session) {
   const prs: SetLog[] = [];
   const byEx = new Map<string, SetLog>();
   for (const x of ses.sets) {
     if (!sameKind(s, x.exId)(x)) continue;
-    const prevBest = bestE1rm(s, x.exId, ses.start);
+    const prevBest = bestSet(s, x.exId, ses.start);
     const cur = byEx.get(x.exId);
-    if (prevBest > 0 && e1rm(x.w, x.r) > prevBest && (!cur || e1rm(x.w, x.r) > e1rm(cur.w, cur.r))) byEx.set(x.exId, x);
+    if (prevBest && beats(x, prevBest) && (!cur || beats(x, cur))) byEx.set(x.exId, x);
   }
   byEx.forEach((v) => prs.push(v));
   return prs;

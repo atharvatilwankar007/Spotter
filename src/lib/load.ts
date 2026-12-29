@@ -53,8 +53,11 @@ export function shortLoad(x: Pick<SetLog, 'w' | 'u'>, ex?: Exercise) {
 /** "+2.5 kg" / "+1 hole" */
 export const addText = (ex: Exercise) => (kindOf(ex) === 'holes' ? '+1 hole' : `+${fmtW(stepShow(ex))} ${unitOf(ex)}`);
 
-/** a difference in estimated strength, in this exercise's units */
-export function diffText(d: number, ex: Exercise) {
-  if (kindOf(ex) === 'holes') return Math.abs(d).toFixed(1);
-  return `${fmtW(toShow(+Math.abs(d).toFixed(1), ex))} ${unitOf(ex)}`;
+/** how one set compares with another: "+5 kg" when the weight moved, otherwise "+2 reps" */
+export function diffText(a: Pick<SetLog, 'w' | 'r'>, b: Pick<SetLog, 'w' | 'r'>, ex: Exercise) {
+  const dw = Math.abs(toShow(a.w, ex) - toShow(b.w, ex));
+  const n = a.w !== b.w ? +dw.toFixed(1) : Math.abs(a.r - b.r);
+  if (a.w === b.w) return `${n} ${n === 1 ? 'rep' : 'reps'}`;
+  if (kindOf(ex) === 'holes') return `${fmtW(n)} ${n === 1 ? 'hole' : 'holes'}`;
+  return `${fmtW(n)} ${unitOf(ex)}`;
 }

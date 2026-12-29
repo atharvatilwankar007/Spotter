@@ -16,7 +16,7 @@ import {
   webNotify,
 } from '../lib/native';
 import { fromShow, kindOf, loadText, setMark, shortLoad, stepShow, toShow, unitLabel, unitOf } from '../lib/load';
-import { ago, e1rm, lastSets, mmss, prefill, target, bestE1rm } from '../lib/progress';
+import { ago, beats, bestSet, lastSets, mmss, prefill, target, topSet } from '../lib/progress';
 import {
   addExerciseToSession,
   adjustRest,
@@ -230,10 +230,10 @@ function LogView({ ex, onFinish, onSwap }: { ex: Exercise; onFinish: () => void;
 
   const logWith = (w: number, r: number) => {
     unlockAudio();
-    const best = bestE1rm(getState(), ex.id);
-    const sessionBest = Math.max(0, ...mine.map((x) => e1rm(x.w, x.r)));
-    const cur = e1rm(w, r);
-    setPr(best > 0 && cur > best && cur > sessionBest);
+    const best = bestSet(getState(), ex.id);
+    const sessionBest = topSet(mine.filter((x) => x.u === setMark(ex)));
+    const cur = { w, r };
+    setPr(!!best && beats(cur, best) && (!sessionBest || beats(cur, sessionBest)));
     logSet({ exId: ex.id, w, r, u: setMark(ex) });
     thump();
     setJustLogged(true);

@@ -1,7 +1,7 @@
 import { Trophy } from 'lucide-react';
 import { motion } from 'motion/react';
-import { diffText, loadText, shortLoad } from '../lib/load';
-import { e1rm, lastSets, sessionPRs, volume } from '../lib/progress';
+import { diffText, loadText, setMark, shortLoad } from '../lib/load';
+import { beats, lastSets, sessionPRs, topSet, volume } from '../lib/progress';
 import { useStore } from '../lib/store';
 import { SessionSets } from './SetEdit';
 
@@ -64,11 +64,12 @@ export function Finish({ id, onClose }: { id: string; onClose: () => void }) {
       <div className="stack tight">
         {exIds.map((exId, i) => {
           const mine = ses.sets.filter((x) => x.exId === exId);
-          const top = mine.reduce((a, b) => (e1rm(b.w, b.r) > e1rm(a.w, a.r) ? b : a));
-          const prev = lastSets(s, exId, ses.id)?.sets;
-          const ptop = prev?.reduce((a, b) => (e1rm(b.w, b.r) > e1rm(a.w, a.r) ? b : a));
           const ex = s.exercises[exId];
-          const diff = ptop ? e1rm(top.w, top.r) - e1rm(ptop.w, ptop.r) : null;
+          // holes, bar + plates and plain weight can't be compared with each other
+          const same = ex ? mine.filter((x) => x.u === setMark(ex)) : [];
+          const top = topSet(same.length ? same : mine)!;
+          const ptop = same.length ? topSet(lastSets(s, exId, ses.id)?.sets ?? []) : null;
+          const dir = !ptop ? 'new' : beats(top, ptop) ? 'up' : beats(ptop, top) ? 'down' : 'same';
           return (
             <motion.div key={exId} className="cmp-row" initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.45 + i * 0.04 }}>
               <span className="row-main">
@@ -78,8 +79,8 @@ export function Finish({ id, onClose }: { id: string; onClose: () => void }) {
                   {shortLoad(top, ex)}×{top.r}
                 </small>
               </span>
-              <span className={`delta ${diff != null && diff > 0.01 ? 'up' : diff != null && diff < -0.01 ? 'down' : ''}`}>
-                {diff == null ? 'new' : Math.abs(diff) < 0.01 ? 'same' : `${diff > 0 ? '▲' : '▼'} ${ex ? diffText(diff, ex) : Math.abs(diff).toFixed(1)}`}
+              <span className={`delta ${dir === 'up' || dir === 'down' ? dir : ''}`}>
+                {ptop && ex && (dir === 'up' || dir === 'down') ? `${dir === 'up' ? '▲' : '▼'} ${diffText(top, ptop, ex)}` : dir}
               </span>
             </motion.div>
           );
